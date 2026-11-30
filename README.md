@@ -62,6 +62,87 @@ start.bat
 
 > 页面修改后如果没有生效，先重启 `start.bat`，再按 `Ctrl + F5` 强制刷新浏览器缓存。
 
+嫌上面步骤多？直接用 [`quickstart.bat`](#一键启动脚本)，它会自动建虚拟环境、装依赖、打开配置页和调试版 Chrome，只需在网页里点「启动」。
+
+## 一键启动配置模板
+
+不想打开网页逐项填参数？把下面模板保存为项目根目录的 `config.json`，改好 `answer_source` 和对应几项，再运行 `quickstart.bat` 即可。`region` 四个区域因为跟屏幕分辨率有关，仍需首次在网页里框选一次（框完会写回 `config.json`，下次就不用再框）。
+
+### 模板 A：网页豆包 / DeepSeek（无需 API Key）
+
+```json
+{
+  "region": null,
+  "answer_region": null,
+  "submit_region": null,
+  "finish_region": null,
+  "answer_button_count": 4,
+  "question_type_override": "auto",
+  "cdp_url": "http://127.0.0.1:9222",
+  "answer_source": "web",
+  "ans_timeout": 60,
+  "answer_retries": 1,
+  "stable_wait": 0.5,
+  "submit_wait": 0.8,
+  "check_stable": 2,
+  "dry_run": false,
+  "auto_submit": true,
+  "submit_keywords": ["提交", "下一题", "确定", "交卷", "继续", "确认"],
+  "auto_finish": true,
+  "finish_keywords": ["确认交卷", "提交试卷", "交卷", "确定", "确认"],
+  "finish_after_submit": 2.0,
+  "finish_check_interval": 1.0,
+  "question_types": ["单选", "多选", "判断"]
+}
+```
+
+- 用 DeepSeek 网页：把 `"answer_source"` 改成 `"deepseek"`。
+- 没写出的字段会自动用内置默认值，不必担心缺项。
+
+### 模板 B：自定义 API（最快，需 API Key）
+
+在模板 A 基础上改成下面这样，并补上三项 API 信息：
+
+```json
+{
+  "answer_source": "api",
+  "api_base_url": "https://api.siliconflow.cn/v1",
+  "api_key": "你的 API Key",
+  "api_model": "服务商提供的模型名",
+  "ans_timeout": 25,
+  "api_net_retries": 3
+}
+```
+
+`api_base_url` 写服务根地址或完整的 `/chat/completions` 都可以。首次建议把 `"dry_run": true` 跑几题核对，再改回 `false`。
+
+### 模板 C：自定义网页 AI
+
+在模板 A 基础上改：
+
+```json
+{
+  "answer_source": "custom_web",
+  "web_ai_url": "https://chat.qwen.ai",
+  "web_url_keyword": "chat.qwen.ai",
+  "web_input_selector": "",
+  "web_answer_selector": "",
+  "web_send_selector": ""
+}
+```
+
+三个选择器留空会自动尝试常见结构，抓不到回答时再用浏览器 F12 填精确的 CSS 选择器。
+
+### 一键启动脚本
+
+`quickstart.bat` 会自动完成：创建虚拟环境 → 安装依赖 → 打开配置页和调试版 Chrome。跑起来后：
+
+1. 在调试版 Chrome 里登录你的 AI 网站（豆包 / DeepSeek / 自定义站点）；
+2. 配置页里框选一次区域（蓝=题目区、绿=底部按钮区，橙/紫可选）；
+3. 点「保存配置」→「启动」。
+
+> 模板里的 `"region": null` 等四项会在框选后由页面自动写回 `config.json`，无需手动算坐标。真实 `config.json` 已被 `.gitignore` 忽略，不会上传到仓库。
+
 ## 配置说明
 
 ### 1. 框选区域（页面顶部截图上拖拽）
@@ -110,6 +191,7 @@ config.example.json     脱敏配置样例（真实 config.json 不入库）
 requirements.txt        Python 依赖
 start.bat               启动配置页
 start_chrome_debug.bat  启动调试版 Chrome
+quickstart.bat          一键启动：建环境 + 装依赖 + 开浏览器 + 开配置页
 ```
 
 ## 常见问题
