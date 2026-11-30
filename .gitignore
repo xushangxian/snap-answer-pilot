@@ -1,0 +1,32 @@
+# 本地虚拟环境与浏览器调试数据
+.venv/
+venv/
+env/
+chrome-profile/
+
+# 本地配置（可能包含 API Key、屏幕坐标），不要提交
+config.json
+config.local.json
+*.local.json
+.env
+
+# Python 缓存
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# 日志与临时文件
+*.log
+logs/
+tmp/
+temp/
+
+# 编辑器 / 系统文件
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# WorkBuddy 会话数据
+.workbuddy/

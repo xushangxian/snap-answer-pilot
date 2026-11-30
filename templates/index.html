@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>屏幕截图答题助手 - 配置台</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=layout2">
+</head>
+<body>
+<div class="container">
+  <header>
+    <div>
+      <h1>屏幕截图答题助手</h1>
+      <p class="subtitle">框选区域 → 配置参数 → 启动，自动识别、问豆包、点按钮</p>
+    </div>
+    <div class="status-bar">
+      <span id="statusBadge" class="badge">未启动</span>
+      <span class="stat">识别 <b id="statQuestions">0</b></span>
+      <span class="stat">已答 <b id="statAnswered">0</b></span>
+      <span class="stat">失败 <b id="statFailed">0</b></span>
+    </div>
+  </header>
+
+  <div class="grid">
+    <section class="card">
+      <div class="card-head">
+        <h2>1. 框选区域</h2>
+        <button id="refreshShot" class="btn small">刷新截图</button>
+      </div>
+      <p class="hint">先选下方的区域类型，再在截图上按住左键拖拽框选。区域用不同颜色标出。</p>
+      <div class="tabs">
+        <button class="tab active" data-region="region">题目区（蓝）</button>
+        <button class="tab" data-region="answer_region">答题按钮区（绿）</button>
+        <button class="tab" data-region="submit_region">提交区（橙，可选）</button>
+        <button class="tab" data-region="finish_region">交卷弹窗区（紫，可选）</button>
+      </div>
+      <div class="canvas-wrap">
+        <canvas id="shotCanvas"></canvas>
+        <div id="shotLoading" class="loading">正在截取屏幕…</div>
+      </div>
+      <div class="region-list">
+        <div class="region-item"><span class="dot blue"></span><span>题目区</span><span id="regionText" class="region-text">未框选</span></div>
+        <div class="region-item"><span class="dot green"></span><span>答题按钮区</span><span id="answerRegionText" class="region-text">未框选</span></div>
+        <div class="region-item"><span class="dot orange"></span><span>提交区</span><span id="submitRegionText" class="region-text">未框选（可选）</span></div>
+        <div class="region-item"><span class="dot purple"></span><span>交卷弹窗区</span><span id="finishRegionText" class="region-text">未框选（默认全屏检测）</span></div>
+      </div>
+      <div class="region-actions">
+        <button id="clearRegion" class="btn small ghost">清除当前区域</button>
+        <button id="clearAll" class="btn small ghost">清除全部</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>2. 参数设置</h2>
+      <form id="configForm">
+        <label>题型
+          <select name="question_type_override">
+            <option value="auto">自动识别（读顶部单选题/多选题标签）</option>
+            <option value="单选题">强制单选</option>
+            <option value="多选题">强制多选</option>
+            <option value="判断题">强制判断</option>
+          </select>
+        </label>
+        <label>答题按钮个数（底部 A/B/C/D 那一排）
+          <select name="answer_button_count">
+            <option value="4">4 个（单选/多选）</option>
+            <option value="2">2 个（判断题 正确/错误）</option>
+          </select>
+        </label>
+        <label>答案来源
+          <select name="answer_source" id="answerSource">
+            <option value="web">网页豆包（免费、较慢，需登录调试版 Chrome）</option>
+            <option value="deepseek">网页 DeepSeek（免费，需登录调试版 Chrome）</option>
+            <option value="custom_web">自定义网页 AI（手动配置任意网页，需登录调试版 Chrome）</option>
+            <option value="api">自定义 API（快，需填 base_url / key / 模型）</option>
+          </select>
+        </label>
+        <label>网页版调试地址（豆包 / DeepSeek 共用）
+          <input type="text" name="cdp_url" placeholder="http://127.0.0.1:9222">
+        </label>
+
+        <div id="apiBox" class="api-box">
+          <div class="api-title">自定义 API 设置（OpenAI 兼容格式，任意服务商均可）</div>
+          <label>Base URL
+            <input type="text" name="api_base_url" placeholder="https://ark.cn-beijing.volces.com/api/v3">
+          </label>
+          <label>API Key（本地无鉴权服务可留空）
+            <input type="password" name="api_key" placeholder="留空则不发送 Authorization 头">
+          </label>
+          <label>模型名 / 接入点 ID
+            <input type="text" name="api_model" placeholder="如 gpt-4o-mini / deepseek-chat / ep-xxx">
+          </label>
+          <label class="check"><input type="checkbox" name="api_disable_thinking"> 附加 thinking:disabled 字段（仅部分服务商支持，默认关闭）</label>
+        </div>
+
+        <div id="customWebBox" class="api-box">
+          <div class="api-title">自定义网页 AI（只需打开调试版 Chrome 并登录目标网站）</div>
+          <label>目标网页地址（供「打开答题网页」按钮使用）
+            <input type="text" name="web_ai_url" placeholder="如 https://chat.deepseek.com/">
+          </label>
+          <label>网页地址关键词（必填，用于匹配已打开的页面）
+            <input type="text" name="web_url_keyword" placeholder="如 chat.deepseek.com / qianwen / yuanbao">
+          </label>
+          <label>输入框 CSS 选择器（留空自动找 textarea / contenteditable）
+            <input type="text" name="web_input_selector" placeholder="如 textarea / div[contenteditable=true]">
+          </label>
+          <label>回答容器 CSS 选择器（留空自动找 markdown / assistant / message）
+            <input type="text" name="web_answer_selector" placeholder="如 .ds-markdown / [class*=answer]">
+          </label>
+          <label>发送按钮 CSS 选择器（留空则按回车发送）
+            <input type="text" name="web_send_selector" placeholder="如 button[aria-label*=发送]">
+          </label>
+          <p class="hint">先选「自定义网页 AI」，再在调试版 Chrome 打开目标网页并登录；填写地址关键词即可先用自动选择器尝试。抓不到回答时再用浏览器开发者工具复制输入框/回答容器的 CSS 选择器填进来。</p>
+        </div>
+
+        <div class="row">
+          <label>回答超时（秒）
+            <input type="number" name="ans_timeout" min="5" max="180">
+          </label>
+          <label>整题重试次数（0=不重试直接跳过）
+            <input type="number" name="answer_retries" min="0" max="5">
+          </label>
+        </div>
+        <p class="hint">建议：网页模式 60 秒（豆包/DeepSeek 常见 10-30 秒，流式回答或网络波动会更久）；API 模式 20-30 秒通常够。整题重试 1 次即可，网络很稳可设 0。</p>
+        <label>网络波动重试次数（API 模式，指数退避自动重试）
+          <input type="number" name="api_net_retries" min="0" max="6">
+        </label>
+        <p class="hint">建议：API 模式 3 次（0.8s → 1.6s → 3.2s 退避）；本地无鉴权服务或网络极稳可设 0。</p>
+        <div class="row">
+          <label>稳定检测次数（网页模式用）
+            <input type="number" name="check_stable" min="1" max="10">
+          </label>
+          <label></label>
+        </div>
+        <p class="hint">建议：2-3 次。数值越大越不容易抓到半截流式回答，但每题会多等约 1 秒。</p>
+        <div class="row">
+          <label>翻页等待（秒）
+            <input type="number" step="0.1" name="stable_wait" min="0" max="5">
+          </label>
+          <label>提交后等待（秒）
+            <input type="number" step="0.1" name="submit_wait" min="0" max="10">
+          </label>
+        </div>
+        <p class="hint">建议：翻页等待 0.4-0.8 秒，提交后等待 0.5-1.2 秒。太快可能没切题，太慢浪费时间。</p>
+        <label>提交关键词（英文逗号分隔）
+          <input type="text" name="submit_keywords_text" placeholder="提交,下一题,确定,交卷,继续,确认">
+        </label>
+
+        <div class="api-box" style="display:block">
+          <div class="api-title">最后一题：交卷弹窗（检测到「是否交卷」后自动点交卷并停止）</div>
+          <label class="check"><input type="checkbox" name="auto_finish"> 自动点击交卷</label>
+          <label>交卷按钮关键词（英文逗号分隔）
+            <input type="text" name="finish_keywords_text" placeholder="确认交卷,提交试卷,交卷,确定,确认">
+          </label>
+          <div class="row">
+            <label>提交后等待（秒）
+              <input type="number" step="0.1" name="finish_after_submit" min="0" max="30">
+            </label>
+            <label>检测间隔（秒）
+              <input type="number" step="0.1" name="finish_check_interval" min="0.4" max="10">
+            </label>
+          </div>
+          <p class="hint">建议先在截图里框选「交卷弹窗区」（紫色）。不框则全屏检测，稍慢；若误点页面上的交卷按钮，请只框弹窗区域。</p>
+        </div>
+
+        <div class="checks">
+          <label class="check"><input type="checkbox" name="dry_run"> 只识别不点击（调试模式）</label>
+          <label class="check"><input type="checkbox" name="auto_submit"> 点完选项后自动提交/下一题</label>
+        </div>
+        <div class="region-actions">
+          <button type="button" id="btnRecommended" class="btn small ghost">填入推荐参数</button>
+        </div>
+        <button type="submit" class="btn primary block">保存配置</button>
+      </form>
+      <p class="tip">提示：题目区框题干+选项文字；答题按钮区只框底部 A/B/C/D 那一排；交卷弹窗区只框最后一题后的弹窗（可选）。题型默认自动读顶部标签。提示词已要求模型先定位原文依据再作答。选网页豆包/DeepSeek 时，请先在调试版 Chrome 中登录对应网站。</p>
+    </section>
+  </div>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>3. 运行控制</h2>
+      <div class="controls">
+        <button id="btnOpenBrowsers" class="btn">打开当前网页 AI</button>
+        <button id="btnStart" class="btn primary">启动</button>
+        <button id="btnPause" class="btn">暂停</button>
+        <button id="btnStop" class="btn ghost">停止</button>
+      </div>
+    </div>
+    <p class="hint">按钮会按当前「答案来源」只打开对应网页：豆包 / DeepSeek / 自定义网页 AI。首次使用请先登录该网页，再启动引擎。</p>
+    <div id="logBox" class="log-box"></div>
+  </section>
+
+  <footer>配置保存在 <code>config.json</code>　·　鼠标移到屏幕左上角可紧急中断</footer>
+</div>
+<script src="{{ url_for('static', filename='app.js') }}?v=layout2"></script>
+</body>
+</html>
