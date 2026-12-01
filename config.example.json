@@ -6,6 +6,7 @@
   "answer_button_count": 4,
   "question_type_override": "auto",
   "cdp_url": "http://127.0.0.1:9222",
+  "custom_prompt": "",
   "answer_source": "web",
   "web_ai_url": "",
   "web_url_keyword": "",

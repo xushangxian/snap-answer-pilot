@@ -176,12 +176,19 @@ document.getElementById('btnRecommended').addEventListener('click', () => {
   alert('已填入推荐参数（不会自动保存），确认后点「保存配置」。');
 });
 
+document.getElementById('btnResetPrompt').addEventListener('click', () => {
+  const f = document.getElementById('configForm');
+  f.elements['custom_prompt'].value = '';
+  alert('已清空自定义提示词，将使用内置提示词（含联网检索原文要求）。记得点「保存配置」。');
+});
+
 function fillForm(cfg) {
   const f = document.getElementById('configForm');
   f.elements['question_type_override'].value = cfg.question_type_override || 'auto';
   f.elements['answer_button_count'].value = String(cfg.answer_button_count || 4);
   f.elements['answer_source'].value = cfg.answer_source || 'web';
   f.elements['cdp_url'].value = cfg.cdp_url || '';
+  f.elements['custom_prompt'].value = cfg.custom_prompt || '';
   f.elements['web_ai_url'].value = cfg.web_ai_url || '';
   f.elements['web_url_keyword'].value = cfg.web_url_keyword || '';
   f.elements['web_input_selector'].value = cfg.web_input_selector || '';
@@ -226,6 +233,7 @@ document.getElementById('configForm').addEventListener('submit', async e => {
     answer_button_count: Number(f.elements['answer_button_count'].value),
     answer_source: f.elements['answer_source'].value,
     cdp_url: f.elements['cdp_url'].value.trim(),
+    custom_prompt: f.elements['custom_prompt'].value.trim(),
     web_ai_url: f.elements['web_ai_url'].value.trim(),
     web_url_keyword: f.elements['web_url_keyword'].value.trim(),
     web_input_selector: f.elements['web_input_selector'].value.trim(),

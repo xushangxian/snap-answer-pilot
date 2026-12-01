@@ -48,6 +48,7 @@ DEFAULT_CONFIG = {
     "check_stable": 2,                    # 网页模式稳定检测，建议 2-3 次
     "dry_run": False,
     "auto_submit": True,
+    "custom_prompt": "",                  # 自定义提示词，留空用内置（已含联网检索原文要求）
     "submit_keywords": ["提交", "下一题", "确定", "交卷", "继续", "确认"],
     "auto_finish": True,                  # 提交后检测「是否交卷」弹窗并点击交卷
     "finish_keywords": ["确认交卷", "提交试卷", "交卷", "确定", "确认"],
@@ -67,29 +68,66 @@ JUDGE_ONLY = re.compile(r"^(正确|错误|对|错|√|×)$")
 QNUM_RE = re.compile(r"^\d+\s*/\s*\d+$")
 
 
-def build_prompt(types=None, qtype=None):
-    """qtype 为识别到的题型（单选题/多选题/判断题），生成更精准的提示词。"""
+DEFAULT_PROMPT = (
+    "你是一位严谨的答题助手，具备联网搜索能力。请严格执行以下三条铁律：\n"
+    "1. 必须联网检索原文：不要只分析题目字面。请先用联网搜索检索题干涉及的政策文件、"
+    "法规、报告、教材或权威资料，找到与本题答案直接对应的公开原文；优先引用官方或权威来源。"
+    "若确实检索不到，再退而在题目自身原文中定位，并明确说明未找到外部依据。\n"
+    "2. 不要弄虚作假：禁止凭印象、常识或猜测作答，禁止编造不存在的原文或来源；"
+    "每项结论都必须有可核对的原文支撑，找不到就如实说明。\n"
+    "3. 找到答案所对应的原文：逐字引用检索到的原句或关键词，标注来源名称/链接；"
+    "逐项对照每个选项与原文的吻合度，再据此确定答案。\n"
+    "{rule}\n"
+    "严格按以下两行输出，不要任何其他内容：\n"
+    "依据: <逐字引用支持该答案的原文原句或关键词，并注明来源名称或链接>\n"
+    "答案: <你的答案>\n\n"
+    "题目：\n{question}"
+)
+
+
+def _type_rule(types=None, qtype=None):
     if qtype == "单选题":
-        rule = "这是单选题，只输出一个字母（如 A）。"
-    elif qtype == "多选题":
-        rule = "这是多选题，输出所有正确选项的字母（如 ABD，按字母升序）。"
-    elif qtype == "判断题":
-        rule = "这是判断题，只输出「对」或「错」。"
-    else:
-        type_hint = "、".join(types) if types else "单选、多选、判断"
-        rule = f"题型可能是：{type_hint}。单选题输出一个字母；多选题输出字母组合（升序）；判断题输出「对」或「错」。"
-    return (
-        "你是一位严谨的答题助手。严格遵守以下两条铁律：\n"
-        "1. 不要弄虚作假：禁止凭印象、常识或猜测作答，禁止编造题干中不存在的依据；"
-        "每项结论都必须能在题目原文中找到支撑，找不到对应原文就如实说明。\n"
-        "2. 找到答案所对应的原文：先在题目原文中定位与答案直接对应的原句或关键词，"
-        "逐项对照每个选项与原文的吻合度，再据此确定答案。\n"
-        f"{rule}\n"
-        "严格按以下两行输出，不要任何其他内容：\n"
-        "依据: <逐字引用题目原文中支持该答案的原句或关键词>\n"
-        "答案: <你的答案>\n\n"
-        "题目：\n{}"
-    )
+        return "这是单选题，只输出一个字母（如 A）。"
+    if qtype == "多选题":
+        return "这是多选题，输出所有正确选项的字母（如 ABD，按字母升序）。"
+    if qtype == "判断题":
+        return "这是判断题，只输出「对」或「错」。"
+    type_hint = "、".join(types) if types else "单选、多选、判断"
+    return f"题型可能是：{type_hint}。单选题输出一个字母；多选题输出字母组合（升序）；判断题输出「对」或「错」。"
+
+
+def build_prompt(cfg=None, qtype=None):
+    """生成完整提示词。cfg.custom_prompt 非空时整体替换内置提示词。
+
+    占位符：{question}=题目，{rule}=题型规则。用户模板里没有 {question} 时会自动
+    在末尾补上题目。网页模式依赖「答案: <你的答案>」标记来区分提问与回答节点，
+    若用户模板缺少该标记，会自动补齐输出契约，避免抓取错位。
+    """
+    cfg = cfg or {}
+    types = cfg.get("question_types")
+    rule = _type_rule(types, qtype)
+    custom = (cfg.get("custom_prompt") or "").strip()
+    question = cfg.get("question", "")
+
+    if custom:
+        template = custom
+        if "{rule}" in template:
+            template = template.replace("{rule}", rule)
+        else:
+            template = template + "\n\n" + rule
+        if "{question}" not in template:
+            template = template + "\n\n题目：\n{question}"
+        result = template.replace("{question}", question)
+        # 网页模式靠这个标记区分「提问节点」与「回答节点」，必须保留
+        if "<你的答案>" not in result:
+            result += (
+                "\n\n严格按以下两行输出，不要任何其他内容：\n"
+                "依据: <逐字引用支持该答案的原文，并注明来源>\n"
+                "答案: <你的答案>\n"
+            )
+        return result
+
+    return DEFAULT_PROMPT.replace("{rule}", rule).replace("{question}", question)
 
 
 # ---------- 截图 ----------
@@ -239,7 +277,7 @@ def ask_doubao(question, cfg=None, qtype=None):
             return m.group(0) if m else first[:12]
 
         def is_answer(t):
-            return (0 < len(t) <= 300 and "<你的答案>" not in t
+            return (0 < len(t) <= 2000 and "<你的答案>" not in t
                     and bool(re.search(r"^\s*答案\s*[:：]", t, re.M)))
 
         feature = question_feature(question)
@@ -270,7 +308,7 @@ def ask_doubao(question, cfg=None, qtype=None):
                     break
             return ""
 
-        text = build_prompt(cfg.get("question_types"), qtype).format(question)
+        text = build_prompt({**cfg, "question": question}, qtype)
         box.click()
         try:
             box.fill(text)
@@ -383,7 +421,7 @@ def ask_deepseek(question, cfg=None, qtype=None):
 
         feature = question_feature(question)
         old_answer_texts = set(collect_answer_texts())   # 必须在发送前记录
-        text = build_prompt(cfg.get("question_types"), qtype).format(question)
+        text = build_prompt({**cfg, "question": question}, qtype)
 
         try:
             box.click()
@@ -528,7 +566,7 @@ def ask_custom_web(question, cfg=None, qtype=None):
 
         feature = question_feature(question)
         old_answer_texts = set(collect_answer_texts())   # 发送前记录，避免读历史
-        text = build_prompt(cfg.get("question_types"), qtype).format(question)
+        text = build_prompt({**cfg, "question": question}, qtype)
 
         try:
             box.click()
@@ -595,7 +633,7 @@ def ask_api(question, cfg=None, qtype=None):
     base = (cfg.get("api_base_url") or DEFAULT_CONFIG["api_base_url"]).rstrip("/")
     # 兼容两种填法：只填到 /v1，或把 /chat/completions 整个写全
     endpoint = base if base.endswith("/chat/completions") else base + "/chat/completions"
-    prompt = build_prompt(cfg.get("question_types"), qtype).format(question)
+    prompt = build_prompt({**cfg, "question": question}, qtype)
     payload = {
         "model": model,
         "messages": [{"role": "user", "content": prompt}],

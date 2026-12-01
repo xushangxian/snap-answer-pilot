@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>屏幕截图答题助手 - 配置台</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=layout2">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=prompt1">
 </head>
 <body>
 <div class="container">
@@ -78,6 +78,15 @@
         <label>网页版调试地址（豆包 / DeepSeek 共用）
           <input type="text" name="cdp_url" placeholder="http://127.0.0.1:9222">
         </label>
+
+        <div class="api-box" style="display:block">
+          <div class="api-title">答题提示词（留空用内置版，已要求联网检索原文依据）</div>
+          <textarea name="custom_prompt" id="customPrompt" rows="10" class="prompt-input" placeholder="留空即使用内置提示词。若要自定义，请在下面编写；可用占位符：{question}=题目，{rule}=题型规则。"></textarea>
+          <p class="hint">内置版会要求 AI 先用联网搜索检索政策/教材/权威原文，逐字引用并注明来源，再判断答案。网页 AI 需本身支持联网；API 模式能否联网取决于所选模型。自定义时请务必保留「答案: &lt;你的答案&gt;」这一行，否则网页版可能抓错回答（程序会自动补齐）。</p>
+          <div class="region-actions">
+            <button type="button" id="btnResetPrompt" class="btn small ghost">清空并恢复内置提示词</button>
+          </div>
+        </div>
 
         <div id="apiBox" class="api-box">
           <div class="api-title">自定义 API 设置（OpenAI 兼容格式，任意服务商均可）</div>
@@ -192,6 +201,6 @@
 
   <footer>配置保存在 <code>config.json</code>　·　鼠标移到屏幕左上角可紧急中断</footer>
 </div>
-<script src="{{ url_for('static', filename='app.js') }}?v=layout2"></script>
+<script src="{{ url_for('static', filename='app.js') }}?v=prompt1"></script>
 </body>
 </html>

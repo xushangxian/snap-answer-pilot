@@ -258,6 +258,7 @@ form label {
 form input[type="text"],
 form input[type="number"],
 form input[type="password"],
+form textarea,
 form select {
   display: block;
   width: 100%;
@@ -272,12 +273,18 @@ form select {
   background: transparent;
   transition: var(--transition-colors);
 }
-form input::placeholder { color: var(--color-ink-faint); }
-form input:hover, form select:hover { background: var(--color-hover-grey); }
-form input:focus, form select:focus {
+form input::placeholder, form textarea::placeholder { color: var(--color-ink-faint); }
+form input:hover, form textarea:hover, form select:hover { background: var(--color-hover-grey); }
+form input:focus, form textarea:focus, form select:focus {
   outline: none;
   background: transparent;
   border-bottom-color: var(--color-link-blue);
+}
+form textarea.prompt-input {
+  resize: vertical;
+  min-height: 150px;
+  line-height: 1.6;
+  font-family: inherit;
 }
 form select { cursor: pointer; }
 
