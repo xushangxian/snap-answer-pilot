@@ -161,6 +161,8 @@ function applyRecommended() {
     check_stable: 2,
     stable_wait: 0.5,
     submit_wait: 0.8,
+    min_ask_interval: 12,
+    ask_jitter: 2,
     finish_after_submit: 2.0,
     finish_check_interval: 1.0,
   };
@@ -204,6 +206,8 @@ function fillForm(cfg) {
   f.elements['check_stable'].value = cfg.check_stable ?? 3;
   f.elements['stable_wait'].value = cfg.stable_wait ?? 0.4;
   f.elements['submit_wait'].value = cfg.submit_wait ?? 1.2;
+  f.elements['min_ask_interval'].value = cfg.min_ask_interval ?? 12;
+  f.elements['ask_jitter'].value = cfg.ask_jitter ?? 2;
   f.elements['submit_keywords_text'].value = (cfg.submit_keywords || []).join(',');
   f.elements['auto_finish'].checked = cfg.auto_finish !== false;
   f.elements['finish_keywords_text'].value = (cfg.finish_keywords || []).join(',');
@@ -249,6 +253,8 @@ document.getElementById('configForm').addEventListener('submit', async e => {
     check_stable: Number(f.elements['check_stable'].value),
     stable_wait: Number(f.elements['stable_wait'].value),
     submit_wait: Number(f.elements['submit_wait'].value),
+    min_ask_interval: Number(f.elements['min_ask_interval'].value),
+    ask_jitter: Number(f.elements['ask_jitter'].value),
     submit_keywords: splitList(f.elements['submit_keywords_text'].value),
     auto_finish: f.elements['auto_finish'].checked,
     finish_keywords: splitList(f.elements['finish_keywords_text'].value),

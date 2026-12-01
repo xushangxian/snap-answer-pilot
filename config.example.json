@@ -23,6 +23,8 @@
   "stable_wait": 0.5,
   "submit_wait": 0.8,
   "check_stable": 2,
+  "min_ask_interval": 12,
+  "ask_jitter": 2,
   "dry_run": false,
   "auto_submit": true,
   "submit_keywords": ["提交", "下一题", "确定", "交卷", "继续", "确认"],

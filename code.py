@@ -5,7 +5,7 @@
 题型从顶部标签 OCR 识别，也可手动指定。
 作为模块供 app.py（Web 配置页）调用。
 """
-import ctypes, hashlib, json, os, re, threading, time, urllib.error, urllib.request
+import ctypes, hashlib, json, os, random, re, threading, time, urllib.error, urllib.request
 
 ctypes.windll.shcore.SetProcessDpiAwareness(2)   # 消除 Windows 缩放导致的坐标错位
 
@@ -46,6 +46,8 @@ DEFAULT_CONFIG = {
     "stable_wait": 0.50,                  # 翻页等待，建议 0.4-0.8 秒
     "submit_wait": 0.80,                  # 提交后等待，建议 0.5-1.2 秒
     "check_stable": 2,                    # 网页模式稳定检测，建议 2-3 次
+    "min_ask_interval": 12,               # 两次提问最小间隔（秒）；0=关闭；网页版建议 ≥12
+    "ask_jitter": 2,                      # 叠加 0~ask_jitter 秒随机抖动，避免固定节奏
     "dry_run": False,
     "auto_submit": True,
     "custom_prompt": "",                  # 自定义提示词，留空用内置（已含联网检索原文要求）
@@ -933,6 +935,8 @@ class AnswerBot:
         self._awaiting_new = False       # 提交后等待新题，不靠图像差异判断
         self._await_since = 0.0          # 进入等待新题的时间，用于延迟检测交卷弹窗
         self._last_finish_check = 0.0    # 交卷检测节流
+        self._last_ask_time = 0.0        # 上次真正发出提问的时刻（0=本场未问过，仅网页来源记录）
+        self._ask_delay = 0.0            # 本次提问为下一次抽好的「间隔+抖动」秒数
         self._finished = False           # 已点击交卷，主线程自动停止
         self._answered_signature = ""    # 刚答过题目的指纹
         self._failed_sig = ""            # 当前失败题的指纹（用于限次重试）
@@ -962,6 +966,8 @@ class AnswerBot:
             self._last_finish_check = 0.0
             self._awaiting_new = False
             self._answered_signature = ""
+            self._last_ask_time = 0.0
+            self._ask_delay = 0.0
         if not self.config.get("region"):
             self.log("[引擎] 未配置题目识别区，请先在页面框选")
             return
@@ -1026,6 +1032,30 @@ class AnswerBot:
             self.log(f"[交卷] 检测失败: {e}")
             return False
         return click_finish(cfg.get("finish_keywords"), lines=lines, log=self.log)
+
+    def _mark_asked(self, cfg):
+        """在调用网页 ask_* 前记录发出提问时刻，并抽好下一次的抖动。"""
+        self._last_ask_time = time.time()
+        jitter = max(0.0, float(cfg.get("ask_jitter", 2)))
+        interval = max(0.0, float(cfg.get("min_ask_interval", 12)))
+        self._ask_delay = interval + (random.uniform(0.0, jitter) if jitter > 0 else 0.0)
+
+    def _wait_ask_slot(self, cfg):
+        """等到「上次提问 + 间隔 + 抖动」。停止/暂停时返回 False，本次不提问。"""
+        if max(0.0, float(cfg.get("min_ask_interval", 12))) <= 0 or self._last_ask_time <= 0:
+            return True
+        deadline = self._last_ask_time + self._ask_delay
+        warned = False
+        while True:
+            if self._stop.is_set() or self._paused:
+                return False
+            left = deadline - time.time()
+            if left <= 0:
+                return True
+            if not warned:
+                self.log(f"[节流] 距上次提问不足 {self._ask_delay:.1f}s，等待 {left:.1f}s…")
+                warned = True
+            time.sleep(min(0.5, left))   # 0.5s 分段，停止/暂停最迟 0.5s 响应
 
     def _loop(self):
         region = self.config["region"]
@@ -1119,6 +1149,11 @@ class AnswerBot:
         use_api = answer_source == "api"
         source = {"api": "API", "web": "网页豆包", "deepseek": "网页DeepSeek",
                   "custom_web": "网页AI(自定义)"}.get(answer_source, answer_source)
+        # 仅网页来源节流；API 模式不限速，也不记录提问时刻
+        if answer_source != "api":
+            if not self._wait_ask_slot(cfg):
+                return
+            self._mark_asked(cfg)
         try:
             if use_api:
                 ans = ask_api(q, cfg, qtype)

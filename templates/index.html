@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>屏幕截图答题助手 - 配置台</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=prompt1">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=throttle1">
 </head>
 <body>
 <div class="container">
@@ -151,6 +151,15 @@
           </label>
         </div>
         <p class="hint">建议：翻页等待 0.4-0.8 秒，提交后等待 0.5-1.2 秒。太快可能没切题，太慢浪费时间。</p>
+        <div class="row">
+          <label>提问最小间隔（秒，0=关闭）
+            <input type="number" step="0.1" name="min_ask_interval" min="0" max="120">
+          </label>
+          <label>随机抖动上限（秒）
+            <input type="number" step="0.1" name="ask_jitter" min="0" max="30">
+          </label>
+        </div>
+        <p class="hint">建议：最小间隔 12 秒 + 抖动 2 秒（实际 12~14 秒）。从上一次发出提问起算，回答耗时已包含在内。网页 AI 出现「人机验证 / 业务繁忙」时可加大到 15~20 秒。按 13 秒/题估算，80 题约 17 分钟，可稳定控制在 20 分钟内。仅网页来源生效，API 模式不受此限制。</p>
         <label>提交关键词（英文逗号分隔）
           <input type="text" name="submit_keywords_text" placeholder="提交,下一题,确定,交卷,继续,确认">
         </label>
@@ -201,6 +210,6 @@
 
   <footer>配置保存在 <code>config.json</code>　·　鼠标移到屏幕左上角可紧急中断</footer>
 </div>
-<script src="{{ url_for('static', filename='app.js') }}?v=prompt1"></script>
+<script src="{{ url_for('static', filename='app.js') }}?v=throttle1"></script>
 </body>
 </html>
